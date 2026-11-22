@@ -70,6 +70,12 @@ DEFAULT_COLLECTION = "Default Agents"
 PATCH_COLLECTION = "Patches"
 RARITIES = ("common", "uncommon", "rare", "mythical", "legendary", "ancient")
 
+# Special shaders of the character shader (cs_agent/nodes/special_shader.py):
+# effect -> {role: texture}. Rain (de_train): droplet normal xy, phase, mask.
+# Frost (de_cbble): noise, crystal normal xy, sparkle mask.
+SPECIAL_SHADERS = {"rain": {"droplets": "materials/dev/water_droplets.vtex"},
+                   "frost": {"frost": "materials/dev/frost.vtex"}}
+
 
 # ---------------------------------------------------------------------------
 # Library modules (loaded without bpy / the add-on package __init__)
@@ -456,6 +462,24 @@ def _rel(out, path):
     return os.path.relpath(path, out).replace(os.sep, "/")
 
 
+def export_special_shaders(exe, vpk, game, threads=1):
+    textures = {v + "_c" for files in SPECIAL_SHADERS.values() for v in files.values()}
+    run_s2v(exe, vpk, game, textures, extensions="vtex_c", threads=threads)
+
+
+def special_shader_entries(out, game, warnings):
+    """{effect: {role: library path}} of the exported special shader textures."""
+    entries = {}
+    for effect, files in SPECIAL_SHADERS.items():
+        for role, vtex in files.items():
+            png = vpk_to_out(game, vtex, ".png")
+            if os.path.isfile(png):
+                entries.setdefault(effect, {})[role] = _rel(out, png)
+            else:
+                warnings.append(f"special shader {effect}: {vtex} not exported")
+    return entries
+
+
 def build_catalog(out, game, raw, agents, sets, kits, packs, tokens, s2v=""):
     """Write out/catalog.json. Returns (agents, patches, warnings)."""
     warnings = []
@@ -525,6 +549,7 @@ def build_catalog(out, game, raw, agents, sets, kits, packs, tokens, s2v=""):
         "note": "Valve game assets exported from a local CS2 install. Personal use only.",
         "agents": agent_rows,
         "patches": patch_rows,
+        "special_shaders": special_shader_entries(out, game, warnings),
     }
     with open(os.path.join(out, C.CATALOG_FILE), "w", encoding="utf-8", newline="\n") as fh:
         json.dump(catalog, fh, indent=1, ensure_ascii=False)
@@ -543,10 +568,14 @@ def main():
                                                "(for testing)")
     ap.add_argument("--keep-raw", action="store_true", help="keep metadata and materials in <out>/_raw")
     ap.add_argument("--skip-export", action="store_true", help="only rebuild catalog.json (needs --keep-raw on the previous run)")
+    ap.add_argument("--special-shaders-only", action="store_true",
+                    help="only add the special shader textures (rain, frost) to an existing library")
     args = ap.parse_args()
 
     out = os.path.abspath(args.out)
     game = os.path.join(out, GAME_DIR)
+    if args.special_shaders_only:
+        return special_shaders_only(args, out, game)
     raw = os.path.join(out, RAW_DIR)
     os.makedirs(raw, exist_ok=True)
     loc_file = f"resource/csgo_{args.language}.txt"
@@ -603,6 +632,8 @@ def main():
         icons = {icon_vpk(e["image_inventory"]) for _k, e in entries if e.get("image_inventory")}
         print(f"5/5 inventory images ({len(icons)})")
         run_s2v(exe, vpk, game, icons, extensions="vtex_c", threads=args.threads)
+        print("   special shader textures (rain, frost)")
+        export_special_shaders(exe, vpk, game, threads=1)
 
     agent_rows, patch_rows, warnings = build_catalog(out, game, raw, agents, sets, kits, packs, tokens, s2v)
     if not args.keep_raw and not args.skip_export:
@@ -619,6 +650,26 @@ def main():
           f"{len(patch_rows)} patches -> {os.path.join(out, C.CATALOG_FILE)} ({size / 2**20:.0f} MiB)")
     print(f"  patchable: {sum(1 for a in agent_rows if a['patchable'])}")
     print("Reminder: these are Valve's assets. Personal use only, do not redistribute.")
+
+
+def special_shaders_only(args, out, game):
+    """Add the special shader textures to an existing library (catalog.json
+    updated in place, nothing else exported)."""
+    cat_path = os.path.join(out, C.CATALOG_FILE)
+    if not os.path.isfile(cat_path):
+        raise SystemExit(f"no library in {out} ({C.CATALOG_FILE} missing)")
+    cs2 = find_cs2(args.cs2)
+    exe = find_s2v(args.s2v, os.path.join(out, "_tools"), args.download_s2v)
+    export_special_shaders(exe, os.path.join(cs2, "pak01_dir.vpk"), game)
+    with open(cat_path, encoding="utf-8") as fh:
+        catalog = json.load(fh)
+    warnings = []
+    catalog["special_shaders"] = special_shader_entries(out, game, warnings)
+    with open(cat_path, "w", encoding="utf-8", newline="\n") as fh:
+        json.dump(catalog, fh, indent=1, ensure_ascii=False)
+    for w in warnings:
+        print("  warning: " + w)
+    print(f"special shaders: {', '.join(sorted(catalog['special_shaders'])) or 'none'} -> {cat_path}")
 
 
 if __name__ == "__main__":

@@ -120,6 +120,24 @@ def save_png(rel, rgba):
     return img, rel
 
 
+def special_shader_textures():
+    """Stand-ins for the map textures of the special shaders (made here):
+    droplets (rg normal, b phase, a mask) and frost (z noise, xy normal,
+    w sparkle). Returns the catalog's "special_shaders" entry."""
+    size = 64
+    drops = np.zeros((size, size, 4), np.float32)
+    drops[..., 0:2] = 0.5
+    drops[..., 2] = RNG.random((size, size))
+    drops[..., 3] = (RNG.random((size, size)) > 0.9).astype(np.float32)
+    frost = np.zeros((size, size, 4), np.float32)
+    frost[..., 0:2] = 0.5 + (RNG.random((size, size, 2)) - 0.5) * 0.2
+    frost[..., 2] = RNG.random((size, size))
+    frost[..., 3] = RNG.random((size, size))
+    base = "game/materials/dev"
+    return {"rain": {"droplets": save_png(f"{base}/water_droplets.png", drops)[1]},
+            "frost": {"frost": save_png(f"{base}/frost.png", frost)[1]}}
+
+
 def grid(size):
     """(u, v) per pixel, rows from the top, v pointing up (Blender UV)."""
     y, x = np.mgrid[0:size, 0:size].astype(np.float32) / size
@@ -570,7 +588,8 @@ def main():
         })
     catalog = {"version": 1, "generator": "cs.agent tests/fixtures/make_agents.py", "s2v_version": "21.1.0",
                "note": "Test agents and patches made from scratch, no game assets.",
-               "agents": agent_rows, "patches": patch_rows}
+               "agents": agent_rows, "patches": patch_rows,
+               "special_shaders": special_shader_textures()}
     with open(os.path.join(OUT, "catalog.json"), "w", encoding="utf-8", newline="\n") as fh:
         json.dump(catalog, fh, indent=1)
     print(f"wrote {len(agent_rows)} test agents and {len(patch_rows)} patches to {OUT}")

@@ -1,12 +1,14 @@
 # SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 # Copyright (c) 2026 ed3n
 """3D Viewport sidebar panels (tab "cs.agent"): Library, Placement,
-Active Agent with the sub-panels Patches and Integrations."""
+Active Agent with the sub-panels Patches, Gloves, Special Shader and
+Integrations."""
 
 import bpy
 
 from .. import api, utils
 from ..library import registry
+from ..nodes import special_shader
 from ..ops import gloves
 from ..ops.spawn import agent_of
 from .lists import RARITY_ICONS
@@ -264,6 +266,43 @@ class CSAGENT_PT_gloves(_Panel, bpy.types.Panel):
         box.operator("cs_agent.apply_gloves", icon="CHECKMARK")
 
 
+class CSAGENT_PT_special_shader(_Panel, bpy.types.Panel):
+    bl_label = "Special Shader"
+    bl_idname = "CSAGENT_PT_special_shader"
+    bl_parent_id = "CSAGENT_PT_active"
+    bl_options = {"DEFAULT_CLOSED"}
+
+    @classmethod
+    def poll(cls, context):
+        root = utils.active_agent(context)
+        return root is not None and root.type == "ARMATURE"
+
+    def draw(self, context):
+        layout = self.layout
+        s = utils.active_agent(context).cs_agent
+        layout.prop(s, "special_shader", expand=True)
+        effect = s.special_shader
+        if effect == special_shader.NONE:
+            return
+        if not special_shader.available(effect):
+            col = layout.column()
+            col.alert = True
+            col.label(text="Texture missing in the agent library", icon="ERROR")
+            layout.label(text="Run tools/export_cs2_agents.py --special-shaders-only", icon="INFO")
+            return
+        col = layout.column(align=True)
+        if effect == special_shader.RAIN:
+            col.prop(s, "rain_wetness", slider=True)
+            col.prop(s, "rain_water")
+            col = layout.column(align=True)
+            col.prop(s, "rain_speed")
+            col.prop(s, "rain_time")
+            col.prop(s, "rain_animate")
+        else:
+            col.prop(s, "frost_amount", slider=True)
+            col.prop(s, "frost_melt", slider=True)
+
+
 class CSAGENT_PT_integrations(_Panel, bpy.types.Panel):
     bl_label = "Integrations"
     bl_idname = "CSAGENT_PT_integrations"
@@ -293,4 +332,4 @@ class CSAGENT_PT_integrations(_Panel, bpy.types.Panel):
 
 
 classes = (CSAGENT_PT_library, CSAGENT_PT_placement, CSAGENT_PT_active,
-           CSAGENT_PT_patches, CSAGENT_PT_gloves, CSAGENT_PT_integrations)
+           CSAGENT_PT_patches, CSAGENT_PT_gloves, CSAGENT_PT_special_shader, CSAGENT_PT_integrations)

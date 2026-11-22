@@ -28,7 +28,7 @@ from .. import api, utils
 from ..library import gltf
 from ..library import patches as P
 from ..library import registry
-from ..nodes import eye_nodes, patch_nodes, surface_nodes
+from ..nodes import eye_nodes, patch_nodes, special_shader, surface_nodes
 
 TEMPLATE_PREFIX = "cs.agent template "
 TEMPLATE_VERSION = 5   # 2: first-person meshes kept in the template, 3: eyes, 4: gaze, 5: eye alpha
@@ -320,6 +320,7 @@ def _setup_patches(root, agent):
                 own = mat.copy()
                 own.name = f"{root.name} {source}"
                 own[patch_nodes.PROP_SOURCE] = source
+                special_shader.remove(own)  # patches go before the effects
                 warnings += patch_nodes.setup_material(own, slots, uv_map, lookup)
                 done[mat.name] = own
                 for slot in slots:

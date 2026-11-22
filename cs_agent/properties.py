@@ -180,6 +180,18 @@ def _on_roughness(self, context):
     surface_nodes.apply(self.id_data)
 
 
+def _on_special_shader(self, context):
+    from .nodes import special_shader
+    special_shader.apply(self.id_data)
+
+
+SPECIAL_SHADER_ITEMS = [
+    ("NONE", "None", "No special shader"),
+    ("RAIN", "Rain", "Wetness and water drops from the character shader (de_train)"),
+    ("FROST", "Frost", "Frost and ice crystals from the character shader (de_cbble)"),
+]
+
+
 def _on_patch(self, context):
     from .nodes import patch_nodes
     patch_nodes.apply_slot(self.id_data, self)
@@ -225,6 +237,32 @@ class CSAGENT_PG_agent(bpy.types.PropertyGroup):
     )
     patches: CollectionProperty(type=CSAGENT_PG_patch_slot)
     patch_index: IntProperty(name="Patch Slot", default=0)
+
+    special_shader: EnumProperty(
+        name="Special Shader", items=SPECIAL_SHADER_ITEMS, default="NONE", update=_on_special_shader,
+        description="Extra shader the game puts on agents in the rain or the frost")
+    rain_wetness: FloatProperty(
+        name="Wetness", default=1.0, min=0.0, max=1.0, subtype="FACTOR", update=_on_special_shader,
+        description="How wet the agent is (the game's rain exposure)")
+    rain_water: FloatProperty(
+        name="Water Level", default=0.0, min=0.0, soft_max=1.5, unit="LENGTH", update=_on_special_shader,
+        description="Water the agent stands in, from the feet up: wet below it. 0 = none")
+    rain_time: FloatProperty(
+        name="Time", default=0.0, unit="TIME_ABSOLUTE", update=_on_special_shader,
+        description="Rain timer in seconds: drops come and go over time")
+    rain_speed: FloatProperty(
+        name="Speed", default=1.0, min=0.0, soft_max=3.0, update=_on_special_shader,
+        description="How fast the drops come and go")
+    rain_animate: BoolProperty(
+        name="Animate", default=False, update=_on_special_shader,
+        description="Drive the rain timer from the frame (Time is added as offset)")
+    frost_amount: FloatProperty(
+        name="Frost", default=1.0, min=0.0, max=1.0, subtype="FACTOR", update=_on_special_shader,
+        description="How far the frost has grown (lower legs first, then rough parts like cloth, "
+                    "metal last)")
+    frost_melt: FloatProperty(
+        name="Melt", default=0.0, min=0.0, max=1.0, subtype="FACTOR", update=_on_special_shader,
+        description="Melt water on the frost: wet, glossy crystals (only as much as there is frost)")
 
 
 _classes = (CSAGENT_PG_item, CSAGENT_PG_patch_item, CSAGENT_PG_glove_item, CSAGENT_PG_state, CSAGENT_PG_place,

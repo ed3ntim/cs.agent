@@ -23,7 +23,9 @@ tools/export_cs2_agents.py)::
         "name": "Crazy Banana", "collection": "CS:GO Patch Pack",
         "rarity": "mythical", "image": "patches/case01/patch_banana.png",
         "icon": "icons/patch_banana.png", "tags": ["patch_banana"]
-      }]
+      }],
+      "special_shaders": {"rain": {"droplets": "game/materials/dev/water_droplets.png"},
+                          "frost": {"frost": "game/materials/dev/frost.png"}}
     }
 
 Paths are relative to the catalog file. Loose models are listed too:
@@ -337,20 +339,45 @@ def scan_loose_patches(root, source, known=()):
     return patches
 
 
+def load_special_shaders(path):
+    """{effect: {role: absolute path}} of one catalog.json (existing files only)."""
+    base_dir = os.path.dirname(os.path.abspath(path))
+    try:
+        with open(path, encoding="utf-8") as fh:
+            data = json.load(fh)
+    except (OSError, ValueError):
+        return {}
+    out = {}
+    for effect, files in (data.get("special_shaders") or {}).items():
+        if not isinstance(files, dict):
+            continue
+        for role, rel in files.items():
+            full = _abspath(base_dir, rel) if rel else ""
+            if full and os.path.isfile(full):
+                out.setdefault(effect, {})[role] = full
+    return out
+
+
+def library_catalogs(root):
+    """catalog.json files of a library: in the root and first-level sub-folders."""
+    if not os.path.isdir(root):
+        return []
+    catalogs = [os.path.join(root, CATALOG_FILE)]
+    catalogs += [os.path.join(root, d, CATALOG_FILE) for d in _listdir(root)
+                 if os.path.isdir(os.path.join(root, d))]
+    return [c for c in catalogs if os.path.isfile(c)]
+
+
 def load_library(root, source, report):
     """(agents, patches) of one library folder: catalog.json files in the
     root and first-level sub-folders, then loose files nobody listed."""
     agents, patches = [], []
     if not os.path.isdir(root):
         return agents, patches
-    catalogs = [os.path.join(root, CATALOG_FILE)]
-    catalogs += [os.path.join(root, d, CATALOG_FILE) for d in _listdir(root)
-                 if os.path.isdir(os.path.join(root, d))]
-    for path in catalogs:
-        if os.path.isfile(path):
-            a, p = load_catalog_file(path, source, report)
-            agents += a
-            patches += p
+    for path in library_catalogs(root):
+        a, p = load_catalog_file(path, source, report)
+        agents += a
+        patches += p
     if source == SOURCE_USER:
         agents += scan_loose_models(root, source, known=[a.model for a in agents])
         patches += scan_loose_patches(root, source, known=[p.image for p in patches])
@@ -369,16 +396,21 @@ class Catalog:
         self.patches = []
         self._agents = {}
         self._patches = {}
+        self.special_shaders = {}  # effect -> {role: absolute path} (rain droplets, frost)
         self.report = LoadReport()
 
     def load(self, user_dir="", bundled_dir=""):
         self.report = LoadReport()
         agents, patches = [], []
+        self.special_shaders = {}
         for root, source in ((bundled_dir, SOURCE_BUNDLED), (user_dir, SOURCE_USER)):
             if root:
                 a, p = load_library(root, source, self.report)
                 agents += a
                 patches += p
+                for path in library_catalogs(root):
+                    for effect, files in load_special_shaders(path).items():
+                        self.special_shaders.setdefault(effect, {}).update(files)
         # Later sources win on id clashes (a user export replaces a bundled entry).
         by_id = {a.id: a for a in agents}
         self.agents = sorted(by_id.values(), key=lambda a: (

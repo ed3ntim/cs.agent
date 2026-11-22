@@ -65,6 +65,14 @@ The add-on contains no agents. Export them once from your CS2 install
      float of the worn gloves are set here or in cs.weapon's panel, the X
      goes back to the agent's own gloves. If another glove model is picked
      for them in cs.weapon, *Fit Gloves Again* binds the new model.
+   - **Special Shader**: rain or frost as the game draws them on agents
+     (de_train, de_cbble), per agent. Rain: wetness, water level (wet
+     from the feet up to it, as when wading), drop speed and timer, or
+     animated with the frame. Frost: how far it has grown and melt water.
+     Like in the game the frost starts at the lower legs and boots, then
+     rough parts like cloth, metal last. Gloves from cs.weapon get the
+     same effect. Needs the two effect textures in the agent library
+     (exported since 1.1.0, see below).
    - **Integrations**: UI of partner add-ons (animation from cs.anim) once
      they are installed.
 
@@ -94,7 +102,9 @@ python tools/export_cs2_agents.py --out D:/cs2_agents --download-s2v
   (they look like glass). Libraries exported with an older version show a
   load warning in the add-on; export them again. Since 0.6.0 the exporter
   also writes the eye textures (iris, eye mask); export older libraries
-  again to get irises and pupils.
+  again to get irises and pupils. Since 1.1.0 it also writes the two
+  textures of the special shaders (rain drops, frost); add them to an
+  older library with `--special-shaders-only`.
 - CS2 is found through Steam (`libraryfolders.vdf`); otherwise pass
   `--cs2 "<...>/Counter-Strike Global Offensive"`.
 - `--only ctm_sas,tm_leet` exports only matching models (quick test).
