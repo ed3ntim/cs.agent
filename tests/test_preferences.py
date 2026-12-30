@@ -95,6 +95,7 @@ class HostModeTest(unittest.TestCase):
 
     def setUp(self):
         import addon_utils
+        self.library = utils.prefs().user_path    # lost with the preferences below
         addon_utils.disable("cs_agent", default_set=True)
         pkg = types.ModuleType("fakehost")
         pkg.__path__ = []
@@ -110,6 +111,7 @@ class HostModeTest(unittest.TestCase):
         if hasattr(bpy.types.WindowManager, "fake_host_cs_agent"):
             del bpy.types.WindowManager.fake_host_cs_agent
         addon_utils.enable("cs_agent", default_set=True)
+        utils.prefs().user_path = self.library
         self.tmp.cleanup()
 
     def test_register_twice_under_a_host(self):

@@ -14,7 +14,7 @@ from test_library import SAS_BODY_VMAT, write_glb
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 _spec = importlib.util.spec_from_file_location("export_cs2_agents",
-                                               os.path.join(ROOT, "tools", "export_cs2_agents.py"))
+                                               os.path.join(ROOT, "cs_agent", "export_cs2_agents.py"))
 EX = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(EX)
 

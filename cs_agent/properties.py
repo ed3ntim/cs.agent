@@ -117,8 +117,6 @@ class CSAGENT_PG_state(bpy.types.PropertyGroup):
                               update=_on_filter_change)
     filter_collection: EnumProperty(name="Collection", description="Filter by agent collection",
                                     items=_collection_enum, update=_on_filter_change)
-    show_preview: BoolProperty(name="Preview", default=True)
-    show_warnings: BoolProperty(name="Show Load Warnings", default=False)
 
     patch_items: CollectionProperty(type=CSAGENT_PG_patch_item)
     patch_index: IntProperty(name="Patch", default=0, update=_on_patch_select)

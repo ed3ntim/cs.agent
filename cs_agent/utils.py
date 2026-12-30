@@ -16,6 +16,9 @@ MODULE_ID = "cs_agent"
 ADDON_DIR = os.path.dirname(os.path.abspath(__file__))
 # Only present in personal builds (tools/build_zip.py --with-agents).
 BUNDLED_LIBRARY_DIR = os.path.join(ADDON_DIR, "agents", "bundled")
+# Used while no library folder is set. Outside of Blender's folders: those are
+# per Blender version, and uninstalling an extension deletes its user folder.
+DEFAULT_LIBRARY_DIR = os.path.join(os.path.expanduser("~"), "cs-library", "cs_agent")
 
 # Custom property keys.
 PROP_AGENT_ID = "cs_agent_id"          # on the agent root (armature object)
@@ -75,12 +78,16 @@ def user_path(sub="", create=True):
     return ""
 
 
-def user_library_dir():
-    """Absolute user library path from the settings, or '' if unset/invalid."""
+def library_target():
+    """Library folder from the preferences or the default, existing or not."""
     settings = prefs()
-    if settings is None or not settings.user_path:
-        return ""
-    path = bpy.path.abspath(settings.user_path)
+    custom = settings.user_path if settings is not None else ""
+    return bpy.path.abspath(custom) if custom else DEFAULT_LIBRARY_DIR
+
+
+def user_library_dir():
+    """The user library folder, or '' if it does not exist."""
+    path = library_target()
     return path if os.path.isdir(path) else ""
 
 

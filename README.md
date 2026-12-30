@@ -7,7 +7,7 @@ game defines them per agent), from the game's patch collection or from
 any image of your own. Target: Blender 5.3, compatible back to 4.5.
 
 **[⬇ Download cs_agent.zip (latest release)](https://github.com/ed3ntim/cs.agent/releases/latest/download/cs_agent.zip)**
-(the add-on only; the CS2 agents are exported from your own game install,
+(the add-on only; it creates the agent library from your own game install,
 see [CS2 agents](#cs2-agents))
 
 ## Installation
@@ -18,18 +18,23 @@ see [CS2 agents](#cs2-agents))
    and pick the zip (drag & drop onto the Blender window works too).
 3. 3D Viewport sidebar (`N`), tab **cs.agent**.
 
+*Check for Update* in the preferences looks for a newer release on GitHub
+and installs it on click. With *Allow Online Access* (*Preferences >
+System*) the add-on checks once a day and shows a popup once per new
+version. Your agent library is kept.
+
 To remove it: *Edit > Preferences > Add-ons > cs.agent > Uninstall
 cs.agent* (or *Uninstall* in the extension's ⌄ menu). Agents already in your
 files stay as they are, your exported library is not touched.
 
-The add-on contains no agents. Export them once from your CS2 install
-(see [CS2 agents](#cs2-agents)) and set the library folder.
+The add-on contains no agents: create the library once from your CS2
+install (see [CS2 agents](#cs2-agents)).
 
 ## Usage
 
 1. **Library**: search by name, faction, collection, team or rarity
    (all words must match), switch between both teams, CT or T, filter by
-   collection. The info box shows faction, team, collection, rarity,
+   collection. The info box shows faction, collection, rarity,
    whether the agent takes patches, and the inventory image as preview.
 2. **Placement**:
    - **Scale** (1.0 = CS2 size, about 1.8 m) and **Rotation** around the
@@ -72,7 +77,7 @@ The add-on contains no agents. Export them once from your CS2 install
      Like in the game the frost starts at the lower legs and boots, then
      rough parts like cloth, metal last. Gloves from cs.weapon get the
      same effect. Needs the two effect textures in the agent library
-     (exported since 1.1.0, see below).
+     (exported since 1.1.0; *Update Library* adds them).
    - **Integrations**: UI of partner add-ons (animation from cs.anim) once
      they are installed.
 
@@ -85,9 +90,25 @@ further spawn copies it in a few milliseconds.
 
 ## CS2 agents
 
-The agent models and textures are Valve's game assets and are not part of
-this repository or the release. Export them from your own CS2 install
-(Windows, Steam; Python 3.9 or newer, no extra packages):
+Valve's agent models and textures are copyrighted game assets and are not part of this
+repository or the release. The add-on exports them from **your own** CS2
+installation with
+[Source2Viewer](https://github.com/ValveResourceFormat/ValveResourceFormat):
+
+1. *Preferences > Add-ons > cs.agent > Create Library*. All agents, patches
+   and preview images, about 2 GB, a few minutes.
+2. The library goes to `cs-library/cs_agent` in your user folder. To put it
+   elsewhere, set another empty folder first.
+3. If CS2 is not found, choose its folder under *CS2 Folder*.
+
+Downloading Source2Viewer needs *Preferences > System > Allow Online
+Access*. After a CS2 update click *Update Library*; the library only
+changes when the export succeeds. 
+
+### Command line
+
+The same export without Blender's window (it clears the subfolders of
+`--out`; Windows, Steam, Python 3.9 or newer, no extra packages):
 
 ```
 git clone https://github.com/ed3ntim/cs.agent
@@ -118,8 +139,7 @@ their collections and the inventory images, and writes `catalog.json`.
 Default agents are listed once per model. A full export is about 2 GB and
 takes a few minutes. After a CS2 update simply run it again.
 
-Then set *Edit > Preferences > Add-ons > cs.agent > Agent Library Folder*
-to the `--out` folder (or press *Refresh Library* after changing it).
+Then set the `--out` folder in *Preferences > Add-ons > cs.agent*.
 
 Export for your own use only and do not redistribute the files.
 

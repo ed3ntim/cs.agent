@@ -36,6 +36,9 @@ subprocess.run([bpy.app.binary_path, "-b", "--factory-startup", "--python-exit-c
                check=True, stdout=subprocess.DEVNULL)
 bpy.context.preferences.addons["cs_agent"].preferences.settings.user_path = library
 
+from cs_agent import utils  # noqa: E402
+utils.DEFAULT_LIBRARY_DIR = ""    # never the library of the person testing
+
 suite = unittest.defaultTestLoader.discover(HERE, pattern="test_*.py")
 result = unittest.TextTestRunner(verbosity=2).run(suite)
 sys.exit(0 if result.wasSuccessful() else 1)
