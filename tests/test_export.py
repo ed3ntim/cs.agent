@@ -238,5 +238,32 @@ class BuildCatalogTest(unittest.TestCase):
         self.assertTrue(images["The Boss"].endswith("patch_boss_png.png"))
 
 
+class SourceViewerVersionTest(unittest.TestCase):
+    """21.2 lists no textures in decompiled materials: a newer tool than the tested one is replaced."""
+
+    def find(self, text, download=False):
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as tmp:
+            exe = os.path.join(tmp, "Source2Viewer-CLI.exe")
+            open(exe, "w").close()
+            versions = [text, "Version: 21.1.7798+942df5b"]
+            with mock.patch.object(EX.subprocess, "run", side_effect=lambda *a, **k: mock.Mock(stdout=versions[0])), \
+                    mock.patch.object(EX.shutil, "which", return_value=None), \
+                    mock.patch.object(EX, "download_s2v", side_effect=lambda dest: versions.pop(0)) as load:
+                found = EX.find_s2v(exe, tmp, download)
+            return found == exe, load.called
+
+    def test_newer_version_is_replaced(self):
+        self.assertEqual(self.find("Version: 21.2.8000+abc", download=True), (True, True))
+
+    def test_newer_version_without_download_stops(self):
+        with self.assertRaises(SystemExit):
+            self.find("Version: 22.0.1")
+
+    def test_tested_or_unknown_version_is_kept(self):
+        for text in ("Version: 21.1.7798+942df5b", "Version: 20.1.7000", ""):
+            self.assertEqual(self.find(text, download=True), (True, False))
+
+
 if __name__ == "__main__":
     unittest.main()
