@@ -108,6 +108,9 @@ class CSAGENT_PG_glove_item(bpy.types.PropertyGroup):
 class CSAGENT_PG_state(bpy.types.PropertyGroup):
     items: CollectionProperty(type=CSAGENT_PG_item)
     index: IntProperty(name="Agent", default=0, update=_on_select)
+    inspect_link: StringProperty(
+        name="Inspect Link",
+        description="Paste an inspect link, console command or hex data of an agent or patch, then spawn it")
     search: StringProperty(
         name="Search", description="Filter by name, faction, collection, team or rarity "
                                    "(all words must match)",

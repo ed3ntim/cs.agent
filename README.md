@@ -36,6 +36,10 @@ install (see [CS2 agents](#cs2-agents)).
    (all words must match), switch between both teams, CT or T, filter by
    collection. The info box shows faction, collection, rarity,
    whether the agent takes patches, and the inventory image as preview.
+   **Inspect link** (top row): paste the CS2 inspect link of an agent and press
+   **Spawn**: it comes with its patches at the 3D cursor. The link of a single
+   patch puts it on the selected slot of the active agent. Old links of the form `S...A...D...`
+   hold no item data and cannot be read.
 2. **Placement**:
    - **Scale** (1.0 = CS2 size, about 1.8 m) and **Rotation** around the
      vertical axis (0 = facing -Y, toward the Blender front view).

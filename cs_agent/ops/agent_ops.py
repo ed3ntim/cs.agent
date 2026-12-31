@@ -3,13 +3,16 @@
 """Agent operators: spawn, delete, pose helpers, plus the property update
 logic for scale, rotation and part visibility."""
 
+import os
+
 import bpy
 from bpy.props import EnumProperty, StringProperty
 from mathutils import Matrix
 
 from .. import utils
+from ..kit import inspect_link
 from ..library import gltf, registry
-from . import placement, spawn
+from . import patch_ops, placement, spawn
 
 
 # ---------------------------------------------------------------------------
@@ -52,6 +55,38 @@ def apply_part_visibility(root):
 # Spawning
 # ---------------------------------------------------------------------------
 
+def _spawn(op, context, agent, mode):
+    """New agent with the placement settings, or None (reported)."""
+    settings = context.scene.cs_agent_place
+    target = None
+    if mode == "SELECTED":
+        target = placement.surface_target(context)
+        if target is None:
+            op.report({"ERROR"}, "Select a mesh object to stand on")
+            return None
+    if context.mode != "OBJECT" and context.active_object is not None:
+        bpy.ops.object.mode_set(mode="OBJECT")
+    try:
+        root, warnings = spawn.create_agent(context, agent, settings.show_defusekit)
+    except RuntimeError as exc:
+        op.report({"ERROR"}, str(exc))
+        return None
+    if target is not None:
+        loc, normal = placement.top_point(context, target)
+        align = placement.alignment(normal, settings.align_to_surface)
+        placement.place(root, loc, align, settings.rotation, settings.scale,
+                        target if settings.parent_to_target else None)
+    else:
+        cursor = context.scene.cursor
+        placement.place(root, cursor.location.copy(), placement.alignment(None, False),
+                        settings.rotation, settings.scale)
+    utils.select_only(context, root)
+    utils.report_warnings(op, warnings)
+    if not warnings:
+        op.report({"INFO"}, f"Spawned {agent.display_name}")
+    return root
+
+
 class CSAGENT_OT_spawn(bpy.types.Operator):
     """Spawn the agent selected in the library"""
     bl_idname = "cs_agent.spawn"
@@ -80,34 +115,55 @@ class CSAGENT_OT_spawn(bpy.types.Operator):
         if agent is None:
             self.report({"ERROR"}, "No agent selected in the library")
             return {"CANCELLED"}
-        settings = context.scene.cs_agent_place
-        target = None
-        if self.mode == "SELECTED":
-            target = placement.surface_target(context)
-            if target is None:
-                self.report({"ERROR"}, "Select a mesh object to stand on")
-                return {"CANCELLED"}
-        if context.mode != "OBJECT" and context.active_object is not None:
-            bpy.ops.object.mode_set(mode="OBJECT")
+        return {"FINISHED"} if _spawn(self, context, agent, self.mode) else {"CANCELLED"}
+
+
+class CSAGENT_OT_import_inspect(bpy.types.Operator):
+    """Spawn the agent of a CS2 inspect link with its patches at the 3D cursor. The link of a patch puts it on the active slot of the active agent"""
+    bl_idname = "cs_agent.import_inspect"
+    bl_label = "Import Inspect Link"
+    bl_options = {"REGISTER", "UNDO"}
+
+    link: StringProperty(name="Link", description="Inspect link, console command or hex data")
+
+    def execute(self, context):
         try:
-            root, warnings = spawn.create_agent(context, agent, settings.show_defusekit)
-        except RuntimeError as exc:
+            item = inspect_link.parse_item(self.link)
+        except inspect_link.LinkError as exc:
             self.report({"ERROR"}, str(exc))
             return {"CANCELLED"}
-        if target is not None:
-            loc, normal = placement.top_point(context, target)
-            align = placement.alignment(normal, settings.align_to_surface)
-            placement.place(root, loc, align, settings.rotation, settings.scale,
-                            target if settings.parent_to_target else None)
+        def_index, links = item["defindex"], item["stickers"]
+        if def_index == inspect_link.DEF_PATCH:
+            root = utils.active_agent(context)
+            slots = root.cs_agent.patches if root is not None else ()
+            if not slots:
+                self.report({"ERROR"}, "Select an agent with patch slots first")
+                return {"CANCELLED"}
+            links = [{**entry, "slot": slots[min(root.cs_agent.patch_index, len(slots) - 1)].index} for entry in links[:1]]
         else:
-            cursor = context.scene.cursor
-            placement.place(root, cursor.location.copy(), placement.alignment(None, False),
-                            settings.rotation, settings.scale)
-        utils.select_only(context, root)
-        utils.report_warnings(self, warnings)
-        if not warnings:
-            self.report({"INFO"}, f"Spawned {agent.display_name}")
+            agent = next((a for a in registry.get_catalog().agents if def_index and a.def_index == def_index), None)
+            if agent is None:
+                self.report({"ERROR"}, inspect_link.other_addon(item, "cs.agent")
+                            or f"Agent {def_index} is not in the library")
+                return {"CANCELLED"}
+            root = _spawn(self, context, agent, "CURSOR")
+            if root is None:
+                return {"CANCELLED"}
+        missing = [str(entry.get("id", 0)) for entry in links if not _apply_link_patch(root, entry)]
+        if missing:
+            self.report({"WARNING"}, f"Patch {', '.join(missing)} not placed: not in the library or no such slot")
         return {"FINISHED"}
+
+
+def _apply_link_patch(root, entry):
+    """Put a patch of an inspect link (id = definition index) into its slot."""
+    patch = next((p for p in registry.get_catalog().patches if p.def_index == entry.get("id")), None)
+    slots = [s for s in root.cs_agent.patches if s.index == entry.get("slot", 0)]
+    if patch is None or not slots or not os.path.isfile(patch.image):
+        return False
+    for slot in slots:
+        slot.size = entry.get("scale") or 1.0
+    return all([patch_ops.set_slot_image(root, slot, patch.image, patch.id, patch.name) for slot in slots])
 
 
 # ---------------------------------------------------------------------------
@@ -191,5 +247,5 @@ class CSAGENT_OT_select_in_library(_ActiveAgentOp, bpy.types.Operator):
         return {"CANCELLED"}
 
 
-classes = (CSAGENT_OT_spawn, CSAGENT_OT_delete, CSAGENT_OT_rest_pose, CSAGENT_OT_pose_mode,
-           CSAGENT_OT_select_in_library)
+classes = (CSAGENT_OT_spawn, CSAGENT_OT_import_inspect, CSAGENT_OT_delete, CSAGENT_OT_rest_pose,
+           CSAGENT_OT_pose_mode, CSAGENT_OT_select_in_library)

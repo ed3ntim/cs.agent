@@ -7,7 +7,7 @@ Integrations."""
 import bpy
 
 from .. import api, utils
-from ..kit import ui
+from ..kit import inspect_link, ui
 from ..library import registry
 from ..nodes import special_shader
 from ..ops import gloves
@@ -31,6 +31,7 @@ class CSAGENT_PT_library(_Panel, bpy.types.Panel):
         layout = self.layout
         state = context.window_manager.cs_agent
         catalog = registry.get_catalog()
+        inspect_link.draw(layout, state, "cs_agent.import_inspect")
         ui.search(layout, state, "cs_agent.refresh_library")
         if not catalog.agents:
             ui.empty(layout, "agents", utils.ADDON_ID)
